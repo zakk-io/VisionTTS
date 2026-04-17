@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="rw" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D59F2" />
+  <!-- PWA installability on Android/Chrome -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <!-- Keep for Safari/iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>VisionTTS – Ingabire yo Kureba</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json" />
+  <!-- Apple touch icon (required for iOS "Add to Home Screen") -->
+  <link rel="apple-touch-icon" href="src/icons/icon-195.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { lexend: ['Lexend', 'sans-serif'] },
+          colors: {
+            primary: '#0D59F2',
+            'primary-deep': '#0043C0',
+            secondary: '#475569',
+            surface: '#F3F3F3',
+          },
+          borderRadius: { full: '9999px', xl: '48px' },
+          boxShadow: {
+            glow: '0 0 60px rgba(13,89,242,0.4)',
+            'glow-lg': '0 0 90px rgba(13,89,242,0.6)',
+            dock: '0 -4px 32px rgba(13,89,242,0.1)',
+          },
+        }
+      }
+    }
+  </script>
+
+  <!-- ── SERVICE WORKER REGISTRATION ── -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('[SW] Registered, scope:', reg.scope))
+          .catch(err => console.error('[SW] Registration failed:', err));
+      });
+    }
+  </script>
+</head>
+<body>
+<div id="app">
+  <div class="relative w-full h-full overflow-hidden" style="background:#000;">
+
+    <!-- ── HIDDEN CANVAS (photo capture) ── -->
+    <canvas id="capture-canvas"></canvas>
+
+    <!-- ── CAMERA FEED ── -->
+    <video
+      id="camera-feed"
+      autoplay playsinline muted
+      ref="videoEl"
+      aria-hidden="true"
+    ></video>
+
+    <!-- ── CAMERA PERMISSION DENIED ── -->
+    <div v-if="cameraState === 'denied'" class="permission-screen">
+      <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#0D59F2" stroke-width="1.5">
+        <path d="M15 10l4.553-2.069A1 1 0 0121 8.82v6.36a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+        <line x1="3" y1="3" x2="21" y2="21" stroke="#ef4444"/>
+      </svg>
+      <p style="color:#fff;font-size:18px;font-weight:700;text-align:center;font-family:Lexend,sans-serif;">
+        Uruhushya rwa Kamera Rwanzwe
+      </p>
+      <p style="color:#94a3b8;font-size:14px;text-align:center;font-family:Lexend,sans-serif;">
+        Fungura igenamiterere kandi utange uruhushya rwa kamera kugirango ubone serivisi.
+      </p>
+      <button @click="initCamera" style="background:var(--primary);color:#fff;border:none;padding:14px 32px;border-radius:9999px;font-family:Lexend,sans-serif;font-size:16px;font-weight:700;cursor:pointer;">
+        Ongera Ugerageze
+      </button>
+    </div>
+
+    <!-- ── CAMERA LOADING ── -->
+    <div v-if="cameraState === 'loading'" class="permission-screen">
+      <div class="spinner"></div>
+      <p style="color:#fff;font-size:16px;font-family:Lexend,sans-serif;">Fungura kamera...</p>
+    </div>
+
+    <!-- ── TOAST FEEDBACK ── -->
+    <transition name="fade">
+      <div
+        v-if="toast.visible"
+        class="feedback-toast"
+        :class="{ 'toast-error': toast.type==='error', 'toast-success': toast.type==='success' }"
+        role="status"
+        aria-live="polite"
+      >{{ toast.message }}</div>
+    </transition>
+
+    <!-- ── MAIN INTERACTION LAYER ── -->
+    <div
+      v-if="cameraState === 'ready'"
+      class="absolute inset-0 flex items-center justify-center"
+      style="z-index:10; padding-bottom: 160px;"
+    >
+      <!-- CTA Button -->
+      <div style="position:relative; display:flex; align-items:center; justify-content:center;">
+        <!-- Pulse rings (loading state) -->
+        <template v-if="ctaState === 'loading'">
+          <div class="pulse-ring" style="position:absolute;"></div>
+          <div class="pulse-ring" style="position:absolute;"></div>
+        </template>
+
+        <button
+          class="cta-btn"
+          :class="`state-${ctaState}`"
+          @click="handleCTA"
+          :aria-label="mode === 'scene' ? 'Sakura imbonezamubano' : 'Soma Inyandiko'"
+          :disabled="ctaState === 'loading'"
+        >
+          <!-- IDLE / PRESSED: mode icon -->
+          <template v-if="ctaState === 'idle' || ctaState === 'pressed'">
+            <svg v-if="mode === 'scene'" width="80" height="80" viewBox="0 0 24 24" fill="white">
+              <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2H3v2a9 9 0 008 8.94V23h2v-2.06A9 9 0 0021 12v-2h-2z"/>
+            </svg>
+            <svg v-else width="80" height="80" viewBox="0 0 24 24" fill="white">
+              <path d="M18 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zM6 4h5v8l-2.5-1.5L6 12V4zm0 14v-2h12v2H6z"/>
+            </svg>
+          </template>
+
+          <template v-else-if="ctaState === 'loading'">
+            <div class="spinner"></div>
+          </template>
+
+          <template v-else-if="ctaState === 'success'">
+            <svg width="72" height="72" viewBox="0 0 24 24" fill="white">
+              <polyline points="20 6 9 17 4 12" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </template>
+
+          <template v-else-if="ctaState === 'error'">
+            <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </template>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── BOTTOM DOCK ── -->
+    <div v-if="cameraState === 'ready'" class="dock" role="navigation" aria-label="Uburyo bwo gukoresha">
+      <button
+        class="tab-btn"
+        :class="mode === 'scene' ? 'active' : 'inactive'"
+        @click="switchMode('scene')"
+        :aria-pressed="mode === 'scene'"
+        aria-label="Uburyo bwa Imbonezamubano"
+      >
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M2 12C2 12 5 5 12 5s10 7 10 7-3 7-10 7S2 12 2 12z"/>
+        </svg>
+        <span class="tab-label">Scene</span>
+      </button>
+
+      <button
+        class="tab-btn"
+        :class="mode === 'read' ? 'active' : 'inactive'"
+        @click="switchMode('read')"
+        :aria-pressed="mode === 'read'"
+        aria-label="Uburyo bwo Gusoma"
+      >
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/>
+        </svg>
+        <span class="tab-label">Read</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script src="app.js"></script>
+
+<style>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>
+</body>
+</html>

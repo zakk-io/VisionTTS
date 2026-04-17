@@ -1,0 +1,11 @@
+curl -X POST http://127.0.0.1:5000/api/translate \
+-H "Content-Type: application/json" \
+-d '{"text": "there is a office full of people working on their laptops, and chairs and a man with black shirt standing"}'
+
+
+
+
+### local tunnel
+curl -X POST https://wicked-pandas-kiss.loca.lt/api/translate \
+-H "Content-Type: application/json" \
+-d '{"text": "there is a office full of people working on their laptops, and chairs and a man with black shirt standing"}'

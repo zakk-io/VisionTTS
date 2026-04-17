@@ -1,0 +1,30 @@
+{
+  "name": "VisionTTS",
+  "short_name": "VisionTTS",
+  "description": "The gift of vision",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#0D59F2",
+  "lang": "rw",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "195x195", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "categories": ["accessibility", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Sakura Imbonezamubano",
+      "short_name": "Scene",
+      "description": "Tangira mu buryo bwa Imbonezamubano",
+      "url": "/?mode=scene"
+    },
+    {
+      "name": "Soma Inyandiko",
+      "short_name": "Read",
+      "description": "Tangira mu buryo bwo Gusoma",
+      "url": "/?mode=read"
+    }
+  ]
+}
